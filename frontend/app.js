@@ -344,15 +344,13 @@ async function cargarServiciosAliados() {
     const muestraAliados = datosExternos.slice(0, 4);
 
     muestraAliados.forEach((item) => {
-      // Campos adaptados según el esquema Swagger del proyecto aliado
+      // Campos adaptados según el esquema Swagger
       const titulo = item.placa || "Sin placa";
-      const detalle = item.tipo_vehiculo || "No especificado";
-      const valor = item.tarifa_hora ?? "";
-      const id = item._id || "No disponible";
-      const fechaIngreso = item.fecha_ingreso || "No disponible";
-      const estadoPago = item.pagado ? "Pagado" : "Pendiente";
 
-      // La API aliada debe enviar imagen_url para mostrar la fotografía real
+      const detalle = item.tipo_vehiculo || "No especificado";
+
+      const valor = item.tarifa_hora || "";
+
       const imagen =
         item.imagen_url ||
         "https://via.placeholder.com/300x180?text=Servicio+Aliado";
@@ -362,15 +360,15 @@ async function cargarServiciosAliados() {
 
       tarjeta.innerHTML = `
         <span class="etiqueta-origen">Aliado Externo</span>
-        <img src="${escapeHtml(imagen)}" alt="${escapeHtml(titulo)}" class="card-img"
+        <img src="${imagen}" alt="${titulo}" class="card-img"
         onerror="this.src='https://via.placeholder.com/300x180?text=Sin+Imagen'">
         <div class="card-body">
-          <h3>${escapeHtml(titulo)}</h3>
-          <p>${escapeHtml(detalle)}</p>
-          <p><strong>ID:</strong> ${escapeHtml(id)}</p>
-          <p><strong>Fecha de ingreso:</strong> ${escapeHtml(fechaIngreso)}</p>
-          <p><strong>Estado de pago:</strong> ${estadoPago}</p>
-          ${valor !== "" ? `<p class="precio"><strong>Tarifa por hora:</strong> $${Number(valor).toLocaleString("es-CO")}</p>` : ""}
+          <h3>${titulo}</h3>
+          <p>${detalle}</p>
+          <p><strong>ID:</strong> ${item._id || "No disponible"}</p>
+          <p><strong>Fecha de ingreso:</strong> ${item.fecha_ingreso || "No disponible"}</p>
+          <p><strong>Estado de pago:</strong> ${item.pagado ? "Pagado" : "Pendiente"}</p>
+          ${valor ? `<p class="precio"><strong>Tarifa por hora:</strong> $${valor}</p>` : ""}
         </div>
       `;
 
@@ -384,7 +382,7 @@ async function cargarServiciosAliados() {
     estadoAliados.innerHTML = `
       No fue posible cargar los servicios aliados en este momento
       (el servidor externo puede estar iniciando).
-      <br><small>Detalle técnico: ${escapeHtml(error.message)}</small>
+      <br><small>Detalle técnico: ${error.message}</small>
     `;
   }
 }
