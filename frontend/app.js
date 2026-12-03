@@ -2,6 +2,10 @@ const API_URL =
   window.MOTORTECH_API_URL ||
   "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com/ordenes_servicio";
 
+const API_ALIADO_URL =
+  window.MOTORTECH_API_ALIADO_URL ||
+  "https://proyecto-nube-grupo-12-1.onrender.com/tickets";
+
 let todasLasOrdenes = [];
 let filtroActual = "todos";
 
@@ -27,6 +31,12 @@ let vistaPreviaUrl = null;
 document.addEventListener("DOMContentLoaded", () => {
   bloquearFormulario();
   obtenerOrdenes();
+  cargarServiciosAliados();
+
+  const btnRecargarAliados = document.getElementById("btn-recargar-aliados");
+  if (btnRecargarAliados) {
+    btnRecargarAliados.addEventListener("click", cargarServiciosAliados);
+  }
 });
 
 async function obtenerOrdenes() {
@@ -291,4 +301,88 @@ function leerArchivoComoDataUrl(archivo) {
 function actualizarContador() {
   const total = todasLasOrdenes.length;
   contadorOrdenes.textContent = `${total} ${total === 1 ? "Orden" : "Órdenes"}`;
+}
+
+// =========================================================================
+// CONSUMO DE API EXTERNA (INTEROPERABILIDAD ENTRE SERVICIOS)
+// =========================================================================
+async function cargarServiciosAliados() {
+  const contenedorAliados = document.getElementById("contenedor-aliados");
+  const estadoAliados = document.getElementById("estado-aliados");
+
+  if (!contenedorAliados || !estadoAliados) return;
+
+  estadoAliados.style.display = "block";
+  estadoAliados.textContent =
+    "Consultando catálogo en vivo del servidor aliado...";
+  contenedorAliados.innerHTML = "";
+
+  try {
+    // Petición HTTP GET al servidor externo en Render
+    const respuesta = await fetch(API_ALIADO_URL);
+
+    // Validar que el servidor externo responda con código 200 OK
+    if (!respuesta.ok) {
+      throw new Error(
+        `El servidor aliado respondió con estado HTTP ${respuesta.status}`,
+      );
+    }
+
+    const datosExternos = await respuesta.json();
+
+    // Validar si el aliado aún no tiene registros cargados
+    if (!Array.isArray(datosExternos) || datosExternos.length === 0) {
+      estadoAliados.textContent =
+        "El servicio aliado está en línea, pero aún no tiene registros publicados.";
+      return;
+    }
+
+    // Ocultar mensaje de carga si la respuesta fue exitosa
+    estadoAliados.style.display = "none";
+
+    // Tomar máximo los primeros 4 registros del aliado para mostrar en vitrina
+    const muestraAliados = datosExternos.slice(0, 4);
+
+    muestraAliados.forEach((item) => {
+      // Campos adaptados según el esquema Swagger
+      const titulo = item.placa || "Sin placa";
+
+      const detalle = item.tipo_vehiculo || "No especificado";
+
+      const valor = item.tarifa_hora || "";
+
+      const imagen =
+        item.imagen_url ||
+        "https://via.placeholder.com/300x180?text=Servicio+Aliado";
+
+      const tarjeta = document.createElement("article");
+      tarjeta.className = "card tarjeta-aliada";
+
+      tarjeta.innerHTML = `
+        <span class="etiqueta-origen">Aliado Externo</span>
+        <img src="${imagen}" alt="${titulo}" class="card-img"
+        onerror="this.src='https://via.placeholder.com/300x180?text=Sin+Imagen'">
+        <div class="card-body">
+          <h3>${titulo}</h3>
+          <p>${detalle}</p>
+          <p><strong>ID:</strong> ${item._id || "No disponible"}</p>
+          <p><strong>Fecha de ingreso:</strong> ${item.fecha_ingreso || "No disponible"}</p>
+          <p><strong>Estado de pago:</strong> ${item.pagado ? "Pagado" : "Pendiente"}</p>
+          ${valor ? `<p class="precio"><strong>Tarifa por hora:</strong> $${valor}</p>` : ""}
+        </div>
+      `;
+
+      contenedorAliados.appendChild(tarjeta);
+    });
+  } catch (error) {
+    // Aislamiento de fallos: Si el servidor externo falla, la app propia NO se rompe
+    console.error("Error de interoperabilidad con API aliada:", error);
+
+    estadoAliados.style.display = "block";
+    estadoAliados.innerHTML = `
+      No fue posible cargar los servicios aliados en este momento
+      (el servidor externo puede estar iniciando).
+      <br><small>Detalle técnico: ${error.message}</small>
+    `;
+  }
 }
