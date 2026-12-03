@@ -6,6 +6,48 @@ const API_ALIADO_URL =
   window.MOTORTECH_API_ALIADO_URL ||
   "https://proyecto-nube-grupo-12-1.onrender.com/tickets";
 
+// Placeholder local (no depende de servicios externos como via.placeholder.com)
+const PLACEHOLDER_IMG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180">
+       <rect width="100%" height="100%" fill="#e8eef6"/>
+       <text x="50%" y="50%" fill="#64748b" font-family="sans-serif"
+             font-size="16" text-anchor="middle" dominant-baseline="middle">Sin imagen</text>
+     </svg>`,
+  );
+
+// Resuelve la imagen que llega de la API aliada, venga como:
+// - data URL (data:image/jpeg;base64,...)
+// - base64 puro (sin prefijo)
+// - URL absoluta (https://...)
+// - ruta relativa (/uploads/foto.jpg)
+function obtenerImagenAliado(item) {
+  const src = String(
+    item.imagen_url ||
+      item.imagen ||
+      item.foto ||
+      item.image ||
+      item.imagen_base64 ||
+      "",
+  ).trim();
+
+  if (!src) return PLACEHOLDER_IMG;
+  if (src.startsWith("data:") || /^https?:\/\//i.test(src)) return src;
+
+  // Ruta relativa: se resuelve contra el servidor del aliado
+  if (src.startsWith("/")) {
+    try {
+      return new URL(src, API_ALIADO_URL).href;
+    } catch {
+      return PLACEHOLDER_IMG;
+    }
+  }
+
+  // Base64 puro: se le agrega el prefijo
+  return `data:image/jpeg;base64,${src}`;
+}
+
 let todasLasOrdenes = [];
 let filtroActual = "todos";
 
@@ -81,13 +123,12 @@ function renderizarTarjetas() {
     const idOrden = orden._id || orden.id;
     const card = document.createElement("article");
     card.className = `card ${orden.reparado ? "reparado" : ""}`;
-    const imagen =
-      orden.imagen_url || "https://via.placeholder.com/300x180?text=Vehiculo";
+    const imagen = orden.imagen_url || PLACEHOLDER_IMG;
 
     card.innerHTML = `
             <img class="card-image" src="${escapeHtml(imagen)}"
                  alt="${escapeHtml(orden.vehiculo_modelo)}"
-                 onerror="this.src='https://via.placeholder.com/300x180?text=Sin+Imagen'">
+                 onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}'">
             <div class="card-header">
                 <span class="placa-badge">${escapeHtml(String(orden.placa).toUpperCase())}</span>
                 <span class="status-badge ${orden.reparado ? "status-listo" : "status-pendiente"}">
@@ -351,17 +392,15 @@ async function cargarServiciosAliados() {
 
       const valor = item.tarifa_hora || "";
 
-      const imagen =
-        item.imagen_url ||
-        "https://via.placeholder.com/300x180?text=Servicio+Aliado";
+      const imagen = obtenerImagenAliado(item);
 
       const tarjeta = document.createElement("article");
       tarjeta.className = "card tarjeta-aliada";
 
       tarjeta.innerHTML = `
         <span class="etiqueta-origen">Aliado Externo</span>
-        <img src="${imagen}" alt="${titulo}" class="card-img"
-        onerror="this.src='https://via.placeholder.com/300x180?text=Sin+Imagen'">
+        <img class="card-image" src="${escapeHtml(imagen)}"
+             alt="${titulo}">
         <div class="card-body">
           <h3>${titulo}</h3>
           <p>${detalle}</p>
@@ -371,6 +410,16 @@ async function cargarServiciosAliados() {
           ${valor ? `<p class="precio"><strong>Tarifa por hora:</strong> $${valor}</p>` : ""}
         </div>
       `;
+
+      // Si la imagen falla, se usa el placeholder local (una sola vez)
+      const imgEl = tarjeta.querySelector("img");
+      imgEl.addEventListener(
+        "error",
+        () => {
+          imgEl.src = PLACEHOLDER_IMG;
+        },
+        { once: true },
+      );
 
       contenedorAliados.appendChild(tarjeta);
     });
