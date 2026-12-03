@@ -12,60 +12,122 @@
   </head>
   <body>
     <nav class="navbar">
-        <div class="nav-brand">
-            <div class="logo-motortech" aria-label="Logo MotorTech">
-                <img src="Logo de Taller Automotriz MotorTech.png" alt="Logo Taller Automotriz MotorTech">
-            </div>
-            <span><strong>MotorTech</strong><small>Taller Automotriz</small></span>
-            <a href="#seccion-aliados" class="nav-link">Servicios Aliados</a>
+      <div class="nav-brand">
+        <div class="logo-motortech" aria-label="Logo MotorTech">
+          <img
+            src="Logo de Taller Automotriz MotorTech.png"
+            alt="Logo Taller Automotriz MotorTech"
+          />
         </div>
+        <span><strong>MotorTech</strong><small>Taller Automotriz</small></span>
+      </div>
 
-        <ul class="nav-links">
-            <li><button type="button" class="nav-btn active" data-filter="todos">Taller</button></li>
-            <li><button type="button" class="nav-btn" data-filter="reparacion">En Reparación</button></li>
-            <li><button type="button" class="nav-btn" data-filter="listos">Listos para Entrega</button></li>
-            <li><button class="nav-btn btn-highlight" id="btn-focus-form">+ Nueva Orden</button></li>
-            <li>
-                <span class="badge-counter" id="contador-ordenes">0 Órdenes</span>
-            </li>
-        </ul>
+      <ul class="nav-links">
+        <li>
+          <button type="button" class="nav-btn active" data-filter="todos">
+            Taller
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-btn" data-filter="reparacion">
+            En Reparación
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-btn" data-filter="listos">
+            Listos para Entrega
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-btn" id="#seccion-aliados">
+            Servicios Aliados
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn btn-highlight" id="btn-focus-form">
+            + Nueva Orden
+          </button>
+        </li>
+        <li>
+          <span class="badge-counter" id="contador-ordenes">0 Órdenes</span>
+        </li>
+      </ul>
     </nav>
 
     <main class="main-container">
-        
-        <aside class="form-panel oculto" id="seccion-formulario" aria-hidden="true">
-            <div class="form-card">
-                <h2><i class="fa-solid fa-clipboard-list"></i> Nueva Orden</h2>
-                <form id="form-orden">
-                    <div class="form-group">
-                        <label for="placa">Placa del Vehículo</label>
-                        <input type="text" id="placa" placeholder="Ej: ABC-123" maxlength="7" required disabled>
-                    </div>
+      <aside
+        class="form-panel oculto"
+        id="seccion-formulario"
+        aria-hidden="true"
+      >
+        <div class="form-card">
+          <h2><i class="fa-solid fa-clipboard-list"></i> Nueva Orden</h2>
+          <form id="form-orden">
+            <div class="form-group">
+              <label for="placa">Placa del Vehículo</label>
+              <input
+                type="text"
+                id="placa"
+                placeholder="Ej: ABC-123"
+                maxlength="7"
+                required
+                disabled
+              />
+            </div>
 
-                    <div class="form-group">
-                        <label for="vehiculo_modelo">Vehículo y Modelo</label>
-                        <input type="text" id="vehiculo_modelo" placeholder="Ej: Mazda 3 2022" required disabled>
-                    </div>
+            <div class="form-group">
+              <label for="vehiculo_modelo">Vehículo y Modelo</label>
+              <input
+                type="text"
+                id="vehiculo_modelo"
+                placeholder="Ej: Mazda 3 2022"
+                required
+                disabled
+              />
+            </div>
 
-                    <div class="form-group">
-                        <label for="falla_reportada">Falla Reportada</label>
-                        <textarea id="falla_reportada" rows="4" placeholder="Describe el daño o mantenimiento..." required disabled></textarea>
-                    </div>
+            <div class="form-group">
+              <label for="falla_reportada">Falla Reportada</label>
+              <textarea
+                id="falla_reportada"
+                rows="4"
+                placeholder="Describe el daño o mantenimiento..."
+                required
+                disabled
+              ></textarea>
+            </div>
 
-                    <div class="form-group">
-                        <label for="imagen-archivo">Imagen del vehículo</label>
-                        <input type="file" id="imagen-archivo" accept="image/jpeg,image/png,image/webp,image/gif" required disabled>
-                        <small class="form-help">JPG, PNG, WebP o GIF. Máximo 4 MB.</small>
-                        <img id="vista-previa" class="vista-previa" alt="Vista previa del vehículo">
-                    </div>
+            <div class="form-group">
+              <label for="imagen-archivo">Imagen del vehículo</label>
+              <input
+                type="file"
+                id="imagen-archivo"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                required
+                disabled
+              />
+              <small class="form-help"
+                >JPG, PNG, WebP o GIF. Máximo 4 MB.</small
+              >
+              <img
+                id="vista-previa"
+                class="vista-previa"
+                alt="Vista previa del vehículo"
+              />
+            </div>
 
-                    <button type="submit" class="btn-submit" disabled>
-                        <i class="fa-solid fa-paper-plane"></i> Registrar Orden
-                    </button>
-                    <button type="button" class="btn-cancelar" id="btn-cancelar" disabled>
-                        Cancelar / Volver al Taller
-                    </button>
-                </form>
+            <button type="submit" class="btn-submit" disabled>
+              <i class="fa-solid fa-paper-plane"></i> Registrar Orden
+            </button>
+            <button
+              type="button"
+              class="btn-cancelar"
+              id="btn-cancelar"
+              disabled
+            >
+              Cancelar / Volver al Taller
+            </button>
+          </form>
         </div>
       </aside>
 
@@ -78,30 +140,32 @@
       </section>
     </main>
 
-    <!-- ========================================================= --> 
+    <!-- ========================================================= -->
     <!-- SECCIÓN DE INTEROPERABILIDAD: CONSUMO DE API EXTERNA      -->
-    <!-- ========================================================= --> 
+    <!-- ========================================================= -->
 
     <section id="seccion-aliados" class="seccion-externa">
       <div class="encabezado-aliados">
         <div>
           <span class="badge-externo">API Externa Conectada</span>
           <h2>Servicios Recomendados (Empresa Aliada)</h2>
-          <p>Información sincronizada en tiempo real desde el servidor público de nuestro aliado comercial.</p>
+          <p>
+            Información sincronizada en tiempo real desde el servidor público de
+            nuestro aliado comercial.
+          </p>
         </div>
         <button id="btn-recargar-aliados" class="btn-secundario" type="button">
           Actualizar Aliados
         </button>
       </div>
 
-       <!-- Indicador de carga independiente para el servidor externo --> 
-        <div id="estado-aliados" class="mensaje-estado">
-          Conectar con el servidor externo del aliado...
-        </div>
+      <!-- Indicador de carga independiente para el servidor externo -->
+      <div id="estado-aliados" class="mensaje-estado">
+        Conectar con el servidor externo del aliado...
+      </div>
 
-        <!-- Cuadrícula donde JavaScript renderizará las tarjetas externas --> 
-        <div id="contenedor-aliados" class="grid-tarjetas"></div> 
-        
+      <!-- Cuadrícula donde JavaScript renderizará las tarjetas externas -->
+      <div id="contenedor-aliados" class="grid-tarjetas"></div>
     </section>
 
     <footer class="footer">
