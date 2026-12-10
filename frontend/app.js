@@ -125,7 +125,7 @@ async function obtenerOrdenes() {
 
     if (esErrorDeRed) {
       mensajeHTML += `
-        <p>El servidor gratuito está "despertando". Esto es normal la primera vez.</p>
+        <p>Error al conectar con la API. Verifica tu conexión o que el servidor esté en línea.</p>
         <button onclick="obtenerOrdenes()" style="margin-top: 15px; padding: 10px 20px; background: #1976d2; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
           <i class="fa-solid fa-rotate-right"></i> Reintentar conexión
         </button>`;
@@ -593,9 +593,9 @@ async function cargarServiciosAliados() {
 
     estadoAliados.style.display = "block";
     estadoAliados.innerHTML = `
-      No fue posible cargar los servicios aliados en este momento
-      (el servidor externo puede estar iniciando).
-      <br><small>Detalle técnico: ${escapeHtml(error.message)}</small>
+      <p style="color: #64748b; font-size: 0.9em;">
+        <i class="fa-solid fa-circle-info"></i> No hay servicios aliados disponibles en este momento.
+      </p>
     `;
   }
 }
