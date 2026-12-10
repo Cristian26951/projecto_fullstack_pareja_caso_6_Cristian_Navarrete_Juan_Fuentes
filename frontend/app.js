@@ -21,7 +21,7 @@ const API_STATS =
 
 const API_ALIADO_URL =
   window.MOTORTECH_API_ALIADO_URL ||
-  "https://proyecto-nube-grupo-12-1.onrender.com/tickets";
+  "https://proyecto-nube-grupo-12-1.onrender.com";
 const CLAVE_ADMINISTRADOR = "admin2026";
 
 const PLACEHOLDER_IMG =
