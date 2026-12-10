@@ -1,12 +1,22 @@
 const DEFAULT_API_BASE_URL =
   "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com";
-const API_URL =
-  window.MOTORTECH_API_URL || `${DEFAULT_API_BASE_URL}/ordenes_servicio`;
-const API_BASE_URL =
-  window.MOTORTECH_API_BASE_URL || new URL(API_URL, window.location.href).origin;
-const API_MOVIMIENTOS_URL =
+const configuredApiUrl = window.MOTORTECH_API_URL;
+const configuredUrlIsOrdersEndpoint =
+  typeof configuredApiUrl === "string" &&
+  /\/ordenes_servicio\/?$/.test(configuredApiUrl);
+const API_BASE_URL = (
+  window.MOTORTECH_API_BASE_URL ||
+  (configuredUrlIsOrdersEndpoint
+    ? configuredApiUrl.replace(/\/ordenes_servicio\/?$/, "")
+    : configuredApiUrl) ||
+  DEFAULT_API_BASE_URL
+).replace(/\/+$/, "");
+const API_ORDENES = configuredUrlIsOrdersEndpoint
+  ? configuredApiUrl.replace(/\/+$/, "")
+  : `${API_BASE_URL}/ordenes_servicio`;
+const API_REPUESTOS =
   window.MOTORTECH_API_MOVIMIENTOS_URL || `${API_BASE_URL}/repuestos_usados`;
-const API_ESTADISTICAS_URL =
+const API_STATS =
   window.MOTORTECH_API_ESTADISTICAS_URL || `${API_BASE_URL}/estadisticas`;
 
 const API_ALIADO_URL =
@@ -90,13 +100,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
 async function obtenerOrdenes() {
   try {
-    const respuesta = await fetch(API_URL);
-    if (!respuesta.ok)
-      throw new Error("Error al obtener las órdenes del servidor");
+    const respuesta = await fetch(API_ORDENES);
+    if (!respuesta.ok) {
+      throw new Error(
+        `Error al obtener las órdenes (HTTP ${respuesta.status})`,
+      );
+    }
 
     const ordenes = await respuesta.json();
     if (!Array.isArray(ordenes)) {
-      throw new Error("La respuesta de órdenes no tiene el formato esperado");
+      throw new Error("La API no devolvió una lista de órdenes");
     }
 
     todasLasOrdenes = ordenes;
@@ -105,8 +118,7 @@ async function obtenerOrdenes() {
     renderizarTarjetas();
   } catch (error) {
     console.error("Error:", error);
-    contenedorTarjetas.innerHTML =
-      '<p class="mensaje-error">No se pudieron cargar las órdenes. Verifica la conexión con la API.</p>';
+    contenedorTarjetas.innerHTML = `<p class="mensaje-error">No se pudieron cargar las órdenes.<br><small>${escapeHtml(error.message)}</small></p>`;
   }
 }
 
@@ -156,8 +168,8 @@ function actualizarDisponibilidadFormularios() {
     control.disabled = !modoGestion;
   });
   movimientoOrden.disabled = !modoGestion || todasLasOrdenes.length === 0;
-  const botonMovimiento = formMovimiento.querySelector('[type="submit"]');
-  botonMovimiento.disabled = !modoGestion || todasLasOrdenes.length === 0;
+  formMovimiento.querySelector('[type="submit"]').disabled =
+    !modoGestion || todasLasOrdenes.length === 0;
 }
 
 function actualizarSelectorOrdenes() {
@@ -175,10 +187,7 @@ function actualizarSelectorOrdenes() {
     const id = orden._id || orden.id;
     if (!id) return;
     movimientoOrden.add(
-      new Option(
-        `${orden.placa} - ${orden.vehiculo_modelo}`,
-        id,
-      ),
+      new Option(`${orden.placa} - ${orden.vehiculo_modelo}`, id),
     );
   });
   if ([...movimientoOrden.options].some((option) => option.value === seleccionActual)) {
@@ -192,7 +201,7 @@ async function cargarEstadisticas() {
   estadoEstadisticas.classList.remove("error");
 
   try {
-    const respuesta = await fetch(API_ESTADISTICAS_URL);
+    const respuesta = await fetch(API_STATS);
     if (!respuesta.ok) {
       throw new Error(`La API respondió con estado HTTP ${respuesta.status}`);
     }
@@ -206,7 +215,9 @@ async function cargarEstadisticas() {
 
     indicadores.forEach(([id, valor]) => {
       if (!Number.isFinite(valor)) {
-        throw new Error(`La respuesta de estadísticas no incluye un valor válido para ${id}`);
+        throw new Error(
+          `La respuesta de estadísticas no incluye un valor válido para ${id}`,
+        );
       }
       document.getElementById(id).textContent = String(valor);
     });
@@ -297,13 +308,15 @@ formOrden.addEventListener("submit", async (e) => {
   };
 
   try {
-    const respuesta = await fetch(API_URL, {
+    const respuesta = await fetch(API_ORDENES, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(nuevaOrden),
     });
 
-    if (!respuesta.ok) throw new Error("Error al guardar la orden");
+    if (!respuesta.ok) {
+      throw new Error(`No se pudo guardar la orden (HTTP ${respuesta.status})`);
+    }
 
     formOrden.reset();
     await obtenerOrdenes();
@@ -326,7 +339,7 @@ formMovimiento.addEventListener("submit", async (e) => {
   };
 
   try {
-    const respuesta = await fetch(API_MOVIMIENTOS_URL, {
+    const respuesta = await fetch(API_REPUESTOS, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(movimiento),
@@ -356,11 +369,14 @@ formEditarOrden.addEventListener("submit", async (e) => {
   };
 
   try {
-    const respuesta = await fetch(`${API_URL}/${encodeURIComponent(id)}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(datosActualizados),
-    });
+    const respuesta = await fetch(
+      `${API_ORDENES}/${encodeURIComponent(id)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(datosActualizados),
+      },
+    );
     if (!respuesta.ok) {
       throw new Error(`No se pudo actualizar la orden (HTTP ${respuesta.status})`);
     }
@@ -417,11 +433,14 @@ async function cambiarEstado(id, nuevoEstado) {
   };
 
   try {
-    const respuesta = await fetch(`${API_URL}/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(datosActualizados),
-    });
+    const respuesta = await fetch(
+      `${API_ORDENES}/${encodeURIComponent(id)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(datosActualizados),
+      },
+    );
 
     if (!respuesta.ok) throw new Error("Error al actualizar estado");
     await obtenerOrdenes();
@@ -437,9 +456,10 @@ async function eliminarOrden(id) {
   if (!confirm("¿Seguro que deseas eliminar esta orden del taller?")) return;
 
   try {
-    const respuesta = await fetch(`${API_URL}/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
+    const respuesta = await fetch(
+      `${API_ORDENES}/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
     if (!respuesta.ok) throw new Error("Error al eliminar");
     await obtenerOrdenes();
     await cargarEstadisticas();
@@ -525,14 +545,14 @@ async function cargarServiciosAliados() {
       tarjeta.innerHTML = `
         <span class="etiqueta-origen">Aliado Externo</span>
         <img class="card-image" src="${escapeHtml(imagen)}"
-             alt="${titulo}">
+             alt="${escapeHtml(titulo)}">
         <div class="card-body">
-          <h3>${titulo}</h3>
-          <p>${detalle}</p>
-          <p><strong>ID:</strong> ${item._id || "No disponible"}</p>
-          <p><strong>Fecha de ingreso:</strong> ${item.fecha_ingreso || "No disponible"}</p>
+          <h3>${escapeHtml(titulo)}</h3>
+          <p>${escapeHtml(detalle)}</p>
+          <p><strong>ID:</strong> ${escapeHtml(item._id || "No disponible")}</p>
+          <p><strong>Fecha de ingreso:</strong> ${escapeHtml(item.fecha_ingreso || "No disponible")}</p>
           <p><strong>Estado de pago:</strong> ${item.pagado ? "Pagado" : "Pendiente"}</p>
-          ${valor ? `<p class="precio"><strong>Tarifa por hora:</strong> $${valor}</p>` : ""}
+          ${valor ? `<p class="precio"><strong>Tarifa por hora:</strong> $${escapeHtml(valor)}</p>` : ""}
         </div>
       `;
 
@@ -556,7 +576,7 @@ async function cargarServiciosAliados() {
     estadoAliados.innerHTML = `
       No fue posible cargar los servicios aliados en este momento
       (el servidor externo puede estar iniciando).
-      <br><small>Detalle técnico: ${error.message}</small>
+      <br><small>Detalle técnico: ${escapeHtml(error.message)}</small>
     `;
   }
 }
