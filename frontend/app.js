@@ -1,28 +1,21 @@
 const DEFAULT_API_BASE_URL =
   "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com";
-const configuredApiUrl = window.MOTORTECH_API_URL;
-const configuredUrlIsOrdersEndpoint =
-  typeof configuredApiUrl === "string" &&
-  /\/ordenes_servicio\/?$/.test(configuredApiUrl);
 const API_BASE_URL = (
-  window.MOTORTECH_API_BASE_URL ||
-  (configuredUrlIsOrdersEndpoint
-    ? configuredApiUrl.replace(/\/ordenes_servicio\/?$/, "")
-    : configuredApiUrl) ||
-  DEFAULT_API_BASE_URL
+  window.MOTORTECH_API_BASE_URL || DEFAULT_API_BASE_URL
 ).replace(/\/+$/, "");
-const API_ORDENES = configuredUrlIsOrdersEndpoint
-  ? configuredApiUrl.replace(/\/+$/, "")
-  : `${API_BASE_URL}/ordenes_servicio`;
-const API_REPUESTOS =
-  window.MOTORTECH_API_MOVIMIENTOS_URL || `${API_BASE_URL}/repuestos_usados`;
-const API_STATS =
-  window.MOTORTECH_API_ESTADISTICAS_URL || `${API_BASE_URL}/estadisticas`;
 
-const API_ALIADO_URL =
+const API_ORDENES = `${API_BASE_URL}/ordenes_servicio`;
+const API_REPUESTOS = `${API_BASE_URL}/repuestos_usados`;
+const API_STATS = `${API_BASE_URL}/estadisticas`;
+
+const API_ALIADO_URL = (
   window.MOTORTECH_API_ALIADO_URL ||
-  "https://proyecto-nube-grupo-12-1.onrender.com";
+  "https://proyecto-nube-grupo-12-1.onrender.com"
+).replace(/\/+$/, "");
+
 const CLAVE_ADMINISTRADOR = "admin2026";
+const IMAGEN_POR_DEFECTO =
+  "https://images.unsplash.com/photo-1493238792000-8113da705763";
 
 const PLACEHOLDER_IMG =
   "data:image/svg+xml;utf8," +
@@ -34,18 +27,25 @@ const PLACEHOLDER_IMG =
      </svg>`,
   );
 
+function normalizarUrlHttps(url, fallback = IMAGEN_POR_DEFECTO) {
+  const limpia = String(url || "").trim();
+  if (!limpia) return fallback;
+  try {
+    const parsed = new URL(limpia);
+    if (parsed.protocol === "https:") return parsed.href;
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
 function obtenerImagenAliado(item) {
   const src = String(
-    item.imagen_url ||
-      item.imagen ||
-      item.foto ||
-      item.image ||
-      item.imagen_base64 ||
-      "",
+    item.imagen_url || item.imagen || item.foto || item.image || "",
   ).trim();
 
   if (!src) return PLACEHOLDER_IMG;
-  if (src.startsWith("data:") || /^https?:\/\//i.test(src)) return src;
+  if (/^https?:\/\//i.test(src)) return src;
 
   if (src.startsWith("/")) {
     try {
@@ -55,7 +55,7 @@ function obtenerImagenAliado(item) {
     }
   }
 
-  return `data:image/jpeg;base64,${src}`;
+  return PLACEHOLDER_IMG;
 }
 
 let todasLasOrdenes = [];
@@ -98,7 +98,7 @@ async function obtenerOrdenes() {
         <br><small>(Si es la primera vez, puede tardar hasta 50 segundos)</small>
       </p>`;
 
-    const respuesta = await fetch(API_BASE_URL);
+    const respuesta = await fetch(API_ORDENES);
 
     if (!respuesta.ok) {
       throw new Error(`Error HTTP ${respuesta.status}`);
@@ -126,12 +126,12 @@ async function obtenerOrdenes() {
     if (esErrorDeRed) {
       mensajeHTML += `
         <p>Error al conectar con la API. Verifica tu conexión o que el servidor esté en línea.</p>
-        <button onclick="obtenerOrdenes()" style="margin-top: 15px; padding: 10px 20px; background: #1976d2; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
+        <button type="button" onclick="obtenerOrdenes()" style="margin-top: 15px; padding: 10px 20px; background: #1976d2; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
           <i class="fa-solid fa-rotate-right"></i> Reintentar conexión
         </button>`;
     } else {
       mensajeHTML += `<p><small>Detalle: ${escapeHtml(error.message)}</small></p>
-        <button onclick="obtenerOrdenes()" style="margin-top: 15px; padding: 10px 20px; background: #1976d2; color: white; border: none; border-radius: 5px; cursor: pointer;">
+        <button type="button" onclick="obtenerOrdenes()" style="margin-top: 15px; padding: 10px 20px; background: #1976d2; color: white; border: none; border-radius: 5px; cursor: pointer;">
           Reintentar
         </button>`;
     }
@@ -280,7 +280,7 @@ function renderizarTarjetas() {
     const idOrden = String(orden._id || orden.id || "");
     const card = document.createElement("article");
     card.className = `card ${orden.reparado ? "reparado" : ""}`;
-    const imagen = orden.imagen_url || PLACEHOLDER_IMG;
+    const imagen = normalizarUrlHttps(orden.imagen_url, PLACEHOLDER_IMG);
     const accionesGestion = modoGestion
       ? `
         <div class="card-actions">
@@ -322,12 +322,18 @@ formOrden.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!modoGestion) return;
 
+  const imagenRaw = document.getElementById("imagen_url").value.trim();
+  if (!imagenRaw.startsWith("https://")) {
+    alert("La URL de la imagen debe comenzar con https://");
+    return;
+  }
+
   const nuevaOrden = {
     placa: document.getElementById("placa").value.trim().toUpperCase(),
     vehiculo_modelo: document.getElementById("vehiculo_modelo").value.trim(),
     falla_reportada: document.getElementById("falla_reportada").value.trim(),
     reparado: false,
-    imagen_url: document.getElementById("imagen_url").value.trim(),
+    imagen_url: normalizarUrlHttps(imagenRaw),
   };
 
   try {
@@ -356,7 +362,7 @@ formMovimiento.addEventListener("submit", async (e) => {
 
   const ordenIdSeleccionada = movimientoOrden.value;
 
-  if (!ordenIdSeleccionada || ordenIdSeleccionada.length !== 24) {
+  if (!ordenIdSeleccionada || !/^[0-9a-fA-F]{24}$/.test(ordenIdSeleccionada)) {
     alert(
       "Por favor, selecciona una orden válida antes de registrar el repuesto.",
     );
@@ -394,11 +400,17 @@ formEditarOrden.addEventListener("submit", async (e) => {
   if (!modoGestion) return;
 
   const id = document.getElementById("editar-id").value;
+  const imagenRaw = document.getElementById("editar-imagen").value.trim();
+  if (!imagenRaw.startsWith("https://")) {
+    alert("La URL de la imagen debe comenzar con https://");
+    return;
+  }
+
   const datosActualizados = {
     placa: document.getElementById("editar-placa").value.trim().toUpperCase(),
     vehiculo_modelo: document.getElementById("editar-vehiculo").value.trim(),
     falla_reportada: document.getElementById("editar-falla").value.trim(),
-    imagen_url: document.getElementById("editar-imagen").value.trim(),
+    imagen_url: normalizarUrlHttps(imagenRaw),
     reparado: document.getElementById("editar-estado").value === "true",
   };
 
@@ -451,7 +463,9 @@ function abrirEdicion(id) {
   document.getElementById("editar-vehiculo").value =
     orden.vehiculo_modelo || "";
   document.getElementById("editar-falla").value = orden.falla_reportada || "";
-  document.getElementById("editar-imagen").value = orden.imagen_url || "";
+  document.getElementById("editar-imagen").value = normalizarUrlHttps(
+    orden.imagen_url,
+  );
   document.getElementById("editar-estado").value = String(
     Boolean(orden.reparado),
   );
@@ -465,15 +479,11 @@ async function cambiarEstado(id, nuevoEstado) {
   );
   if (!ordenActual) return;
 
-  const datosActualizados = {
-    reparado: nuevoEstado,
-  };
-
   try {
     const respuesta = await fetch(`${API_ORDENES}/${encodeURIComponent(id)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(datosActualizados),
+      body: JSON.stringify({ reparado: nuevoEstado }),
     });
 
     if (!respuesta.ok) throw new Error("Error al actualizar estado");
