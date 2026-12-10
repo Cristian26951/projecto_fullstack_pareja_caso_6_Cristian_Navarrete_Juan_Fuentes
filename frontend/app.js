@@ -1,6 +1,10 @@
-const API_URL =
+const API_BASE =
   window.MOTORTECH_API_URL ||
   "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com";
+
+const API_ORDENES = `${API_BASE}/ordenes_servicio`;
+const API_REPUESTOS = `${API_BASE}/repuestos_usados`;
+const API_STATS = `${API_BASE}/estadisticas`;
 
 const API_ALIADO_URL =
   window.MOTORTECH_API_ALIADO_URL ||
@@ -83,16 +87,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
 async function obtenerOrdenes() {
   try {
-    const respuesta = await fetch(API_URL);
+    const respuesta = await fetch(API_ORDENES);
     if (!respuesta.ok)
       throw new Error("Error al obtener las órdenes del servidor");
 
     todasLasOrdenes = await respuesta.json();
+    if (!Array.isArray(todasLasOrdenes)) {
+      throw new Error("La API no devolvió una lista de órdenes");
+    }
     actualizarContador();
     renderizarTarjetas();
   } catch (error) {
     console.error("Error:", error);
-    contenedorTarjetas.innerHTML = `<p style="color: red;">No se pudo conectar con el servidor FastAPI. Verifica la URL de la API.</p>`;
+    contenedorTarjetas.innerHTML = `<p style="color: red;">No se pudo conectar con el servidor FastAPI. Verifica la URL de la API.<br><small>${escapeHtml(error.message)}</small></p>`;
   }
 }
 
@@ -173,7 +180,7 @@ formOrden.addEventListener("submit", async (e) => {
 
   try {
     nuevaOrden.imagen_url = await leerArchivoComoDataUrl(archivoImagen);
-    const respuesta = await fetch(API_URL, {
+    const respuesta = await fetch(API_ORDENES, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(nuevaOrden),
@@ -209,7 +216,7 @@ async function cambiarEstado(id, nuevoEstado) {
   };
 
   try {
-    const respuesta = await fetch(`${API_URL}/${id}`, {
+    const respuesta = await fetch(`${API_ORDENES}/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(datosActualizados),
@@ -227,7 +234,7 @@ async function eliminarOrden(id) {
   if (!confirm("¿Seguro que deseas eliminar esta orden del taller?")) return;
 
   try {
-    const respuesta = await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+    const respuesta = await fetch(`${API_ORDENES}/${id}`, { method: "DELETE" });
     if (!respuesta.ok) throw new Error("Error al eliminar");
     await obtenerOrdenes();
   } catch (error) {
@@ -400,14 +407,14 @@ async function cargarServiciosAliados() {
       tarjeta.innerHTML = `
         <span class="etiqueta-origen">Aliado Externo</span>
         <img class="card-image" src="${escapeHtml(imagen)}"
-             alt="${titulo}">
+             alt="${escapeHtml(titulo)}">
         <div class="card-body">
-          <h3>${titulo}</h3>
-          <p>${detalle}</p>
-          <p><strong>ID:</strong> ${item._id || "No disponible"}</p>
-          <p><strong>Fecha de ingreso:</strong> ${item.fecha_ingreso || "No disponible"}</p>
+          <h3>${escapeHtml(titulo)}</h3>
+          <p>${escapeHtml(detalle)}</p>
+          <p><strong>ID:</strong> ${escapeHtml(item._id || "No disponible")}</p>
+          <p><strong>Fecha de ingreso:</strong> ${escapeHtml(item.fecha_ingreso || "No disponible")}</p>
           <p><strong>Estado de pago:</strong> ${item.pagado ? "Pagado" : "Pendiente"}</p>
-          ${valor ? `<p class="precio"><strong>Tarifa por hora:</strong> $${valor}</p>` : ""}
+          ${valor ? `<p class="precio"><strong>Tarifa por hora:</strong> $${escapeHtml(valor)}</p>` : ""}
         </div>
       `;
 
@@ -431,7 +438,7 @@ async function cargarServiciosAliados() {
     estadoAliados.innerHTML = `
       No fue posible cargar los servicios aliados en este momento
       (el servidor externo puede estar iniciando).
-      <br><small>Detalle técnico: ${error.message}</small>
+      <br><small>Detalle técnico: ${escapeHtml(error.message)}</small>
     `;
   }
 }
