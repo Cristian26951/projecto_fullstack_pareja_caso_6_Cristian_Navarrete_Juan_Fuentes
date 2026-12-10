@@ -98,7 +98,7 @@ async function obtenerOrdenes() {
         <br><small>(Si es la primera vez, puede tardar hasta 50 segundos)</small>
       </p>`;
 
-    const respuesta = await fetch(API_ORDENES);
+    const respuesta = await fetch(API_BASE_URL);
 
     if (!respuesta.ok) {
       throw new Error(`Error HTTP ${respuesta.status}`);
