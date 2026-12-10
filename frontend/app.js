@@ -1,10 +1,6 @@
-const API_BASE =
+const API_URL =
   window.MOTORTECH_API_URL ||
   "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com";
-
-const API_ORDENES = `${API_BASE}/ordenes_servicio`;
-const API_REPUESTOS = `${API_BASE}/repuestos_usados`;
-const API_STATS = `${API_BASE}/estadisticas`;
 
 const API_ALIADO_URL =
   window.MOTORTECH_API_ALIADO_URL ||
