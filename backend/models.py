@@ -1,46 +1,13 @@
-import base64
-import binascii
 from typing import Annotated, Optional
 from bson import ObjectId
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_core import core_schema
 
 
-MAX_IMAGE_BYTES = 4 * 1024 * 1024
-MAX_IMAGE_DATA_URL_LENGTH = 5_600_000
-IMAGE_SIGNATURES = {
-    "image/jpeg": lambda image: image.startswith(b"\xff\xd8\xff"),
-    "image/png": lambda image: image.startswith(b"\x89PNG\r\n\x1a\n"),
-    "image/webp": lambda image: image.startswith(b"RIFF") and image[8:12] == b"WEBP",
-    "image/gif": lambda image: image.startswith((b"GIF87a", b"GIF89a")),
-}
-
-
-def _validate_imagen_url(value: str) -> str:
-    if not value.startswith("data:"):
-        return value
-
-    encabezado, separador, contenido = value.partition(",")
-    if not separador or not encabezado.endswith(";base64"):
-        raise ValueError("La imagen subida debe tener un formato válido")
-
-    tipo_imagen = encabezado[5:-7]
-    validar_firma = IMAGE_SIGNATURES.get(tipo_imagen)
-    if validar_firma is None:
-        raise ValueError("El formato debe ser JPG, PNG, WebP o GIF")
-
-    if len(contenido) > 4 * ((MAX_IMAGE_BYTES + 2) // 3):
-        raise ValueError("La imagen debe pesar 4 MB o menos")
-
-    try:
-        imagen = base64.b64decode(contenido, validate=True)
-    except (binascii.Error, ValueError):
-        raise ValueError("La imagen subida no contiene datos válidos") from None
-
-    if not imagen or len(imagen) > MAX_IMAGE_BYTES:
-        raise ValueError("La imagen debe pesar entre 1 byte y 4 MB")
-    if not validar_firma(imagen):
-        raise ValueError("El contenido no coincide con el formato de imagen declarado")
+def _validar_https(value: str) -> str:
+    # La guía exige solo enlaces públicos https://, nunca Base64 ni binarios
+    if not value.startswith("https://"):
+        raise ValueError("imagen_url debe ser un enlace público que empiece con https://")
     return value
 
 
@@ -65,44 +32,24 @@ class _ObjectIdPydanticAnnotation:
 PyObjectId = Annotated[str, _ObjectIdPydanticAnnotation]
 
 
+# ---------------- COLECCIÓN 1: ordenes_servicio ----------------
 class OrdenTallerBase(BaseModel):
-    placa: str = Field(
-        ...,
-        min_length=3,
-        max_length=100,
-        description="Placa del vehículo",
-        examples=["LOK-963"],
-    )
-    vehiculo_modelo: str = Field(
-        ...,
-        min_length=3,
-        max_length=150,
-        description="Modelo del vehículo",
-        examples=["Pontiac Firebird"],
-    )
-    falla_reportada: str = Field(
-        ...,
-        min_length=3,
-        max_length=500,
-        description="Falla que presenta",
-        examples=["Transmisión rota"],
-    )
-    reparado: bool = Field(
-        default=False,
-        description="Estado de reparación",
-    )
+    placa: str = Field(..., min_length=2, max_length=100, description="Placa del vehículo", examples=["LOK-963"])
+    vehiculo_modelo: str = Field(..., min_length=2, max_length=150, description="Modelo del vehículo", examples=["Pontiac Firebird"])
+    falla_reportada: str = Field(..., min_length=2, max_length=500, description="Falla que presenta", examples=["Transmisión rota"])
+    reparado: bool = Field(default=False, description="Estado de reparación")
     imagen_url: str = Field(
-        default="https://via.placeholder.com/300x180?text=Vehiculo",
+        default="https://images.unsplash.com/photo-1493238792000-8113da705763",
         min_length=10,
-        max_length=MAX_IMAGE_DATA_URL_LENGTH,
-        description="URL pública de la imagen del vehículo",
+        max_length=500,
+        description="URL pública (https://) de la imagen del vehículo",
         examples=["https://images.unsplash.com/photo-1493238792000-8113da705763"],
     )
 
     @field_validator("imagen_url")
     @classmethod
     def validar_imagen_url(cls, value: str) -> str:
-        return _validate_imagen_url(value)
+        return _validar_https(value)
 
 
 class OrdenTallerCreate(OrdenTallerBase):
@@ -110,25 +57,67 @@ class OrdenTallerCreate(OrdenTallerBase):
 
 
 class OrdenTallerUpdate(BaseModel):
-    placa: Optional[str] = Field(default=None, min_length=3, max_length=100)
-    vehiculo_modelo: Optional[str] = Field(default=None, min_length=3, max_length=150)
-    falla_reportada: Optional[str] = Field(default=None, min_length=3, max_length=500)
+    placa: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    vehiculo_modelo: Optional[str] = Field(default=None, min_length=2, max_length=150)
+    falla_reportada: Optional[str] = Field(default=None, min_length=2, max_length=500)
     reparado: Optional[bool] = None
-    imagen_url: Optional[str] = Field(
-        default=None,
-        min_length=10,
-        max_length=MAX_IMAGE_DATA_URL_LENGTH,
-    )
+    imagen_url: Optional[str] = Field(default=None, min_length=10, max_length=500)
 
     @field_validator("imagen_url")
     @classmethod
     def validar_imagen_url(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
             return None
-        return _validate_imagen_url(value)
+        return _validar_https(value)
 
 
 class OrdenTallerResponse(OrdenTallerBase):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: Optional[PyObjectId] = Field(default=None, alias="_id")
+
+
+# ---------------- COLECCIÓN 2: repuestos_usados ----------------
+class RepuestoUsadoBase(BaseModel):
+    orden_id: str = Field(
+        ...,
+        min_length=24,
+        max_length=24,
+        description="ID (_id de MongoDB) de la orden de servicio asociada",
+        examples=["665f1c2e8b3a4d0012ab34cd"],
+    )
+    repuesto: str = Field(
+        ...,
+        min_length=2,
+        max_length=150,
+        description="Nombre del repuesto utilizado",
+        examples=["Filtro de aceite"],
+    )
+    cantidad: int = Field(
+        ...,
+        gt=0,
+        description="Cantidad de unidades usadas",
+        examples=[2],
+    )
+    costo: float = Field(
+        ...,
+        gt=0,
+        description="Costo del repuesto",
+        examples=[45000],
+    )
+
+
+class RepuestoUsadoCreate(RepuestoUsadoBase):
+    pass
+
+
+class RepuestoUsadoUpdate(BaseModel):
+    repuesto: Optional[str] = Field(default=None, min_length=2, max_length=150)
+    cantidad: Optional[int] = Field(default=None, gt=0)
+    costo: Optional[float] = Field(default=None, gt=0)
+
+
+class RepuestoUsadoResponse(RepuestoUsadoBase):
     model_config = ConfigDict(populate_by_name=True)
 
     id: Optional[PyObjectId] = Field(default=None, alias="_id")
