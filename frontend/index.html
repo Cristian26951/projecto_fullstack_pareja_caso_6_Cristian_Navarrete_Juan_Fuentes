@@ -25,17 +25,17 @@
       <ul class="nav-links">
         <li>
           <button type="button" class="nav-btn active" data-filter="todos">
-            Taller
+            Todos
           </button>
         </li>
         <li>
           <button type="button" class="nav-btn" data-filter="reparacion">
-            En Reparación
+            Activos / Disponibles
           </button>
         </li>
         <li>
           <button type="button" class="nav-btn" data-filter="listos">
-            Listos para Entrega
+            Inactivos / Agotados
           </button>
         </li>
 
@@ -45,22 +45,53 @@
           >
         </li>
         <li>
-          <button class="nav-btn btn-highlight" id="btn-focus-form">
-            + Nueva Orden
-          </button>
+          <span class="badge-counter" id="contador-ordenes">0 Órdenes</span>
         </li>
         <li>
-          <span class="badge-counter" id="contador-ordenes">0 Órdenes</span>
+          <button
+            type="button"
+            class="nav-btn btn-highlight"
+            id="btn-modo-gestion"
+            aria-pressed="false"
+          >
+            Modo Gestión / Admin
+          </button>
         </li>
       </ul>
     </nav>
 
-    <main class="main-container">
-      <aside
-        class="form-panel oculto"
-        id="seccion-formulario"
-        aria-hidden="true"
-      >
+    <section
+      class="admin-panel oculto"
+      id="panel-gestion"
+      aria-hidden="true"
+    >
+      <div class="dashboard-panel">
+        <div class="section-header">
+          <h1>Panel de Indicadores</h1>
+          <p>Resumen actualizado desde el servidor.</p>
+        </div>
+        <p id="estado-estadisticas" class="admin-status" role="status"></p>
+        <div class="dashboard-grid">
+          <article class="metric-card">
+            <span>Total de órdenes</span>
+            <strong id="estadistica-total">—</strong>
+          </article>
+          <article class="metric-card">
+            <span>Activos / Disponibles</span>
+            <strong id="estadistica-activos">—</strong>
+          </article>
+          <article class="metric-card">
+            <span>Inactivos / Agotados</span>
+            <strong id="estadistica-inactivos">—</strong>
+          </article>
+          <article class="metric-card">
+            <span>Movimientos registrados</span>
+            <strong id="estadistica-movimientos">—</strong>
+          </article>
+        </div>
+      </div>
+
+      <div class="admin-forms">
         <div class="form-card">
           <h2><i class="fa-solid fa-clipboard-list"></i> Nueva Orden</h2>
           <form id="form-orden">
@@ -70,7 +101,7 @@
                 type="text"
                 id="placa"
                 placeholder="Ej: ABC-123"
-                maxlength="7"
+                maxlength="100"
                 required
                 disabled
               />
@@ -82,6 +113,7 @@
                 type="text"
                 id="vehiculo_modelo"
                 placeholder="Ej: Mazda 3 2022"
+                maxlength="150"
                 required
                 disabled
               />
@@ -93,48 +125,83 @@
                 id="falla_reportada"
                 rows="4"
                 placeholder="Describe el daño o mantenimiento..."
+                maxlength="500"
                 required
                 disabled
               ></textarea>
             </div>
 
             <div class="form-group">
-              <label for="imagen-archivo">Imagen del vehículo</label>
+              <label for="imagen_url">URL https de la imagen</label>
               <input
-                type="file"
-                id="imagen-archivo"
-                accept="image/jpeg,image/png,image/webp,image/gif"
+                type="url"
+                id="imagen_url"
+                placeholder="https://..."
+                pattern="https://.*"
                 required
                 disabled
-              />
-              <small class="form-help"
-                >JPG, PNG, WebP o GIF. Máximo 4 MB.</small
-              >
-              <img
-                id="vista-previa"
-                class="vista-previa"
-                alt="Vista previa del vehículo"
               />
             </div>
 
             <button type="submit" class="btn-submit" disabled>
               <i class="fa-solid fa-paper-plane"></i> Registrar Orden
             </button>
-            <button
-              type="button"
-              class="btn-cancelar"
-              id="btn-cancelar"
-              disabled
-            >
-              Cancelar / Volver al Taller
+          </form>
+        </div>
+
+        <div class="form-card">
+          <h2><i class="fa-solid fa-gears"></i> Registrar Movimiento</h2>
+          <form id="form-movimiento">
+            <div class="form-group">
+              <label for="movimiento-orden">Orden de servicio</label>
+              <select id="movimiento-orden" required disabled>
+                <option value="">Cargando órdenes...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="movimiento-repuesto">Repuesto utilizado</label>
+              <input
+                type="text"
+                id="movimiento-repuesto"
+                maxlength="150"
+                required
+                disabled
+              />
+            </div>
+            <div class="form-group">
+              <label for="movimiento-cantidad">Cantidad</label>
+              <input
+                type="number"
+                id="movimiento-cantidad"
+                min="1"
+                step="1"
+                required
+                disabled
+              />
+            </div>
+            <div class="form-group">
+              <label for="movimiento-costo">Costo</label>
+              <input
+                type="number"
+                id="movimiento-costo"
+                min="0.01"
+                step="0.01"
+                required
+                disabled
+              />
+            </div>
+            <button type="submit" class="btn-submit" disabled>
+              Registrar Movimiento
             </button>
           </form>
         </div>
-      </aside>
+      </div>
+    </section>
 
+    <main class="main-container">
       <section class="cards-section">
         <div class="section-header">
-          <h1 id="titulo-vista">Órdenes en Taller (Todas)</h1>
+          <h1 id="titulo-vista">Órdenes (Todas)</h1>
         </div>
 
         <div class="cards-grid" id="contenedor-tarjetas"></div>
@@ -168,6 +235,57 @@
       <!-- Cuadrícula donde JavaScript renderizará las tarjetas externas -->
       <div id="contenedor-aliados" class="grid-tarjetas"></div>
     </section>
+
+    <dialog id="dialogo-editar-orden" class="edit-dialog">
+      <div class="form-card">
+        <h2>Editar Orden</h2>
+        <form id="form-editar-orden">
+          <input type="hidden" id="editar-id" />
+          <div class="form-group">
+            <label for="editar-placa">Placa del Vehículo</label>
+            <input id="editar-placa" maxlength="100" required disabled />
+          </div>
+          <div class="form-group">
+            <label for="editar-vehiculo">Vehículo y Modelo</label>
+            <input id="editar-vehiculo" maxlength="150" required disabled />
+          </div>
+          <div class="form-group">
+            <label for="editar-falla">Falla Reportada</label>
+            <textarea id="editar-falla" maxlength="500" required disabled></textarea>
+          </div>
+          <div class="form-group">
+            <label for="editar-imagen">URL https de la imagen</label>
+            <input
+              id="editar-imagen"
+              type="url"
+              pattern="https://.*"
+              required
+              disabled
+            />
+          </div>
+          <div class="form-group">
+            <label for="editar-estado">Estado</label>
+            <select id="editar-estado" disabled>
+              <option value="false">Activo / En reparación</option>
+              <option value="true">Inactivo / Listo para entrega</option>
+            </select>
+          </div>
+          <div class="dialog-actions">
+            <button type="submit" class="btn-submit" disabled>
+              Guardar cambios
+            </button>
+            <button
+              type="button"
+              class="btn-cancelar"
+              id="btn-cerrar-edicion"
+              disabled
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
 
     <script src="app.js"></script>
   </body>

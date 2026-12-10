@@ -185,11 +185,6 @@ body {
   flex: 1;
 }
 
-.main-container.modo-registro {
-  grid-template-columns: minmax(0, 760px);
-  justify-content: center;
-}
-
 /* FORMULARIO */
 .form-card {
   background: var(--card-bg);
@@ -203,20 +198,6 @@ body {
 
 .oculto {
   display: none !important;
-}
-
-.vista-previa {
-  display: none;
-  width: 100%;
-  max-height: 260px;
-  height: 220px;
-  object-fit: cover;
-  margin-top: 0.75rem;
-  border-radius: 12px;
-}
-
-.vista-previa.visible {
-  display: block;
 }
 
 .form-card h2 {
@@ -251,7 +232,8 @@ body {
 }
 
 .form-group input,
-.form-group textarea {
+.form-group textarea,
+.form-group select {
   width: 100%;
   padding: 0.78rem 0.9rem;
   border: 1px solid #d6e0ec;
@@ -275,7 +257,8 @@ body {
 }
 
 .form-group input:focus,
-.form-group textarea:focus {
+.form-group textarea:focus,
+.form-group select:focus {
   outline: none;
   border-color: var(--primary-blue);
   background: #fff;
@@ -483,9 +466,16 @@ body {
   background-color: var(--warning);
 }
 
+.btn-editar {
+  background-color: var(--primary-blue);
+}
+
 .btn-delete {
   background-color: var(--danger);
-  flex: 0.6;
+}
+
+.mensaje-error {
+  color: var(--danger);
 }
 
 .footer {
@@ -495,6 +485,112 @@ body {
   font-size: 0.85rem;
   border-top: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.5);
+}
+
+.admin-panel {
+  display: grid;
+  gap: 1.5rem;
+  width: calc(100% - 2 * clamp(1rem, 4vw, 2.5rem));
+  max-width: 1440px;
+  margin: 2rem auto 0;
+}
+
+.dashboard-panel,
+.admin-forms .form-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+
+.dashboard-panel {
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.dashboard-panel .section-header {
+  margin-bottom: 1rem;
+}
+
+.dashboard-panel .section-header h1 {
+  font-size: 1.5rem;
+}
+
+.dashboard-panel .section-header p {
+  color: var(--text-muted);
+}
+
+.admin-status {
+  min-height: 1.5rem;
+  margin-bottom: 0.8rem;
+  color: var(--success);
+  font-size: 0.9rem;
+}
+
+.admin-status.error {
+  color: var(--danger);
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.metric-card span {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.metric-card strong {
+  color: var(--primary-dark);
+  font-size: 1.6rem;
+}
+
+.admin-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.admin-forms .form-card {
+  position: static;
+}
+
+.edit-dialog {
+  width: min(560px, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+}
+
+.edit-dialog::backdrop {
+  background: rgba(9, 19, 35, 0.66);
+  backdrop-filter: blur(3px);
+}
+
+.edit-dialog .form-card {
+  position: static;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.dialog-actions {
+  display: grid;
+  gap: 0.6rem;
 }
 
 /* ========================================================= */
@@ -641,6 +737,12 @@ body {
   .form-card {
     position: static;
   }
+  .admin-forms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .navbar {
     padding: 0.85rem 1rem;
   }
@@ -663,6 +765,18 @@ body {
 }
 
 @media (max-width: 520px) {
+  .admin-panel {
+    margin-top: 1.35rem;
+  }
+  .metric-card {
+    padding: 0.8rem;
+  }
+  .metric-card span {
+    font-size: 0.78rem;
+  }
+  .metric-card strong {
+    font-size: 1.35rem;
+  }
   .nav-brand {
     gap: 0.7rem;
   }

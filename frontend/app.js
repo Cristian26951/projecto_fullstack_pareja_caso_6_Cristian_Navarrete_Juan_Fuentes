@@ -1,10 +1,18 @@
+const DEFAULT_API_BASE_URL =
+  "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com";
 const API_URL =
-  window.MOTORTECH_API_URL ||
-  "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com/ordenes_servicio";
+  window.MOTORTECH_API_URL || `${DEFAULT_API_BASE_URL}/ordenes_servicio`;
+const API_BASE_URL =
+  window.MOTORTECH_API_BASE_URL || new URL(API_URL, window.location.href).origin;
+const API_MOVIMIENTOS_URL =
+  window.MOTORTECH_API_MOVIMIENTOS_URL || `${API_BASE_URL}/repuestos_usados`;
+const API_ESTADISTICAS_URL =
+  window.MOTORTECH_API_ESTADISTICAS_URL || `${API_BASE_URL}/estadisticas`;
 
 const API_ALIADO_URL =
   window.MOTORTECH_API_ALIADO_URL ||
   "https://proyecto-nube-grupo-12-1.onrender.com/tickets";
+const CLAVE_ADMINISTRADOR = "admin2026";
 
 // Placeholder local (no depende de servicios externos como via.placeholder.com)
 const PLACEHOLDER_IMG =
@@ -50,35 +58,34 @@ function obtenerImagenAliado(item) {
 
 let todasLasOrdenes = [];
 let filtroActual = "todos";
+let modoGestion = false;
 
 const contenedorTarjetas = document.getElementById("contenedor-tarjetas");
 const contadorOrdenes = document.getElementById("contador-ordenes");
 const formOrden = document.getElementById("form-orden");
+const formMovimiento = document.getElementById("form-movimiento");
+const formEditarOrden = document.getElementById("form-editar-orden");
 const tituloVista = document.getElementById("titulo-vista");
 const navButtons = document.querySelectorAll(".nav-btn[data-filter]");
-const seccionFormulario = document.getElementById("seccion-formulario");
-const seccionTarjetas = document.querySelector(".cards-section");
-const mainContainer = document.querySelector(".main-container");
-const imagenArchivo = document.getElementById("imagen-archivo");
-const vistaPrevia = document.getElementById("vista-previa");
-const MAX_IMAGE_SIZE_BYTES = 4 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-]);
-let vistaPreviaUrl = null;
+const panelGestion = document.getElementById("panel-gestion");
+const botonModoGestion = document.getElementById("btn-modo-gestion");
+const dialogoEditarOrden = document.getElementById("dialogo-editar-orden");
+const estadoEstadisticas = document.getElementById("estado-estadisticas");
+const movimientoOrden = document.getElementById("movimiento-orden");
 
 document.addEventListener("DOMContentLoaded", () => {
-  bloquearFormulario();
   obtenerOrdenes();
   cargarServiciosAliados();
 
+  botonModoGestion.addEventListener("click", cambiarModoGestion);
   const btnRecargarAliados = document.getElementById("btn-recargar-aliados");
   if (btnRecargarAliados) {
     btnRecargarAliados.addEventListener("click", cargarServiciosAliados);
   }
+
+  document
+    .getElementById("btn-cerrar-edicion")
+    .addEventListener("click", () => dialogoEditarOrden.close());
 });
 
 async function obtenerOrdenes() {
@@ -87,12 +94,128 @@ async function obtenerOrdenes() {
     if (!respuesta.ok)
       throw new Error("Error al obtener las órdenes del servidor");
 
-    todasLasOrdenes = await respuesta.json();
+    const ordenes = await respuesta.json();
+    if (!Array.isArray(ordenes)) {
+      throw new Error("La respuesta de órdenes no tiene el formato esperado");
+    }
+
+    todasLasOrdenes = ordenes;
     actualizarContador();
+    actualizarSelectorOrdenes();
     renderizarTarjetas();
   } catch (error) {
     console.error("Error:", error);
-    contenedorTarjetas.innerHTML = `<p style="color: red;">No se pudo conectar con el servidor FastAPI. Verifica la URL de la API.</p>`;
+    contenedorTarjetas.innerHTML =
+      '<p class="mensaje-error">No se pudieron cargar las órdenes. Verifica la conexión con la API.</p>';
+  }
+}
+
+async function cambiarModoGestion() {
+  if (modoGestion) {
+    cerrarModoGestion();
+    return;
+  }
+
+  const clave = prompt("Ingresa la clave de acceso administrativo:");
+  if (clave === null) return;
+  if (clave !== CLAVE_ADMINISTRADOR) {
+    alert("Clave administrativa incorrecta.");
+    return;
+  }
+
+  modoGestion = true;
+  panelGestion.classList.remove("oculto");
+  panelGestion.setAttribute("aria-hidden", "false");
+  botonModoGestion.textContent = "Cerrar Modo Gestión";
+  botonModoGestion.setAttribute("aria-pressed", "true");
+  actualizarDisponibilidadFormularios();
+  renderizarTarjetas();
+  await cargarEstadisticas();
+}
+
+function cerrarModoGestion() {
+  modoGestion = false;
+  panelGestion.classList.add("oculto");
+  panelGestion.setAttribute("aria-hidden", "true");
+  botonModoGestion.textContent = "Modo Gestión / Admin";
+  botonModoGestion.setAttribute("aria-pressed", "false");
+  if (dialogoEditarOrden.open) dialogoEditarOrden.close();
+  formOrden.reset();
+  formMovimiento.reset();
+  actualizarDisponibilidadFormularios();
+  renderizarTarjetas();
+}
+
+function actualizarDisponibilidadFormularios() {
+  [
+    ...panelGestion.querySelectorAll(
+      "form input, form textarea, form select, form button",
+    ),
+    ...formEditarOrden.querySelectorAll("input, textarea, select, button"),
+  ].forEach((control) => {
+    control.disabled = !modoGestion;
+  });
+  movimientoOrden.disabled = !modoGestion || todasLasOrdenes.length === 0;
+  const botonMovimiento = formMovimiento.querySelector('[type="submit"]');
+  botonMovimiento.disabled = !modoGestion || todasLasOrdenes.length === 0;
+}
+
+function actualizarSelectorOrdenes() {
+  const seleccionActual = movimientoOrden.value;
+  movimientoOrden.replaceChildren();
+
+  if (todasLasOrdenes.length === 0) {
+    movimientoOrden.add(new Option("No hay órdenes disponibles", ""));
+    actualizarDisponibilidadFormularios();
+    return;
+  }
+
+  movimientoOrden.add(new Option("Selecciona una orden", ""));
+  todasLasOrdenes.forEach((orden) => {
+    const id = orden._id || orden.id;
+    if (!id) return;
+    movimientoOrden.add(
+      new Option(
+        `${orden.placa} - ${orden.vehiculo_modelo}`,
+        id,
+      ),
+    );
+  });
+  if ([...movimientoOrden.options].some((option) => option.value === seleccionActual)) {
+    movimientoOrden.value = seleccionActual;
+  }
+  actualizarDisponibilidadFormularios();
+}
+
+async function cargarEstadisticas() {
+  estadoEstadisticas.textContent = "Cargando indicadores...";
+  estadoEstadisticas.classList.remove("error");
+
+  try {
+    const respuesta = await fetch(API_ESTADISTICAS_URL);
+    if (!respuesta.ok) {
+      throw new Error(`La API respondió con estado HTTP ${respuesta.status}`);
+    }
+    const datos = await respuesta.json();
+    const indicadores = [
+      ["estadistica-total", datos.total_catalogo],
+      ["estadistica-activos", datos.activos_disponibles],
+      ["estadistica-inactivos", datos.inactivos_agotados],
+      ["estadistica-movimientos", datos.total_operaciones],
+    ];
+
+    indicadores.forEach(([id, valor]) => {
+      if (!Number.isFinite(valor)) {
+        throw new Error(`La respuesta de estadísticas no incluye un valor válido para ${id}`);
+      }
+      document.getElementById(id).textContent = String(valor);
+    });
+    estadoEstadisticas.textContent = "Indicadores actualizados.";
+  } catch (error) {
+    console.error("Error al cargar estadísticas:", error);
+    estadoEstadisticas.textContent =
+      "No se pudieron cargar los indicadores. Intenta de nuevo al volver a abrir el modo gestión.";
+    estadoEstadisticas.classList.add("error");
   }
 }
 
@@ -124,6 +247,21 @@ function renderizarTarjetas() {
     const card = document.createElement("article");
     card.className = `card ${orden.reparado ? "reparado" : ""}`;
     const imagen = orden.imagen_url || PLACEHOLDER_IMG;
+    const accionesGestion = modoGestion
+      ? `
+        <div class="card-actions">
+          <button type="button" class="btn-action btn-editar" data-action="edit" data-id="${escapeHtml(idOrden)}">
+            <i class="fa-solid fa-pen"></i> Editar
+          </button>
+          <button type="button" class="btn-action ${orden.reparado ? "btn-toggle-pendiente" : "btn-toggle-listo"}"
+                  data-action="toggle" data-id="${escapeHtml(idOrden)}" data-state="${!orden.reparado}">
+            ${orden.reparado ? "Reabrir" : "Marcar Listo"}
+          </button>
+          <button type="button" class="btn-action btn-delete" data-action="delete" data-id="${escapeHtml(idOrden)}">
+            <i class="fa-solid fa-trash"></i> Eliminar
+          </button>
+        </div>`
+      : "";
 
     card.innerHTML = `
             <img class="card-image" src="${escapeHtml(imagen)}"
@@ -139,16 +277,7 @@ function renderizarTarjetas() {
                 <h3><i class="fa-solid fa-car"></i> ${escapeHtml(orden.vehiculo_modelo)}</h3>
                 <p><strong>Falla:</strong> ${escapeHtml(orden.falla_reportada)}</p>
             </div>
-            <div class="card-actions">
-                <button type="button" class="btn-action ${orden.reparado ? "btn-toggle-pendiente" : "btn-toggle-listo"}"
-                        data-action="toggle" data-id="${escapeHtml(idOrden)}" data-state="${!orden.reparado}">
-                    <i class="fa-solid ${orden.reparado ? "fa-rotate-left" : "fa-check"}"></i>
-                    ${orden.reparado ? "Reabrir" : "Marcar Listo"}
-                </button>
-                <button type="button" class="btn-action btn-delete" data-action="delete" data-id="${escapeHtml(idOrden)}" aria-label="Eliminar orden">
-                    <i class="fa-solid fa-trash"></i>
-                </button>
-            </div>
+            ${accionesGestion}
         `;
 
     contenedorTarjetas.appendChild(card);
@@ -157,22 +286,17 @@ function renderizarTarjetas() {
 
 formOrden.addEventListener("submit", async (e) => {
   e.preventDefault();
-
-  const archivoImagen = imagenArchivo.files[0];
-  if (!archivoImagen) {
-    alert("Selecciona una imagen del vehículo.");
-    return;
-  }
+  if (!modoGestion) return;
 
   const nuevaOrden = {
     placa: document.getElementById("placa").value.trim().toUpperCase(),
     vehiculo_modelo: document.getElementById("vehiculo_modelo").value.trim(),
     falla_reportada: document.getElementById("falla_reportada").value.trim(),
     reparado: false,
+    imagen_url: document.getElementById("imagen_url").value.trim(),
   };
 
   try {
-    nuevaOrden.imagen_url = await leerArchivoComoDataUrl(archivoImagen);
     const respuesta = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -181,26 +305,110 @@ formOrden.addEventListener("submit", async (e) => {
 
     if (!respuesta.ok) throw new Error("Error al guardar la orden");
 
-    bloquearFormulario();
+    formOrden.reset();
     await obtenerOrdenes();
+    await cargarEstadisticas();
   } catch (error) {
     console.error("Error al crear:", error);
     alert(error.message || "Hubo un problema al registrar la orden.");
   }
 });
 
+formMovimiento.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!modoGestion) return;
+
+  const movimiento = {
+    orden_id: movimientoOrden.value,
+    repuesto: document.getElementById("movimiento-repuesto").value.trim(),
+    cantidad: Number(document.getElementById("movimiento-cantidad").value),
+    costo: Number(document.getElementById("movimiento-costo").value),
+  };
+
+  try {
+    const respuesta = await fetch(API_MOVIMIENTOS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(movimiento),
+    });
+    if (!respuesta.ok) {
+      throw new Error(`No se pudo registrar el movimiento (HTTP ${respuesta.status})`);
+    }
+    formMovimiento.reset();
+    await cargarEstadisticas();
+  } catch (error) {
+    console.error("Error al registrar movimiento:", error);
+    alert(error.message || "Hubo un problema al registrar el movimiento.");
+  }
+});
+
+formEditarOrden.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!modoGestion) return;
+
+  const id = document.getElementById("editar-id").value;
+  const datosActualizados = {
+    placa: document.getElementById("editar-placa").value.trim().toUpperCase(),
+    vehiculo_modelo: document.getElementById("editar-vehiculo").value.trim(),
+    falla_reportada: document.getElementById("editar-falla").value.trim(),
+    imagen_url: document.getElementById("editar-imagen").value.trim(),
+    reparado: document.getElementById("editar-estado").value === "true",
+  };
+
+  try {
+    const respuesta = await fetch(`${API_URL}/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(datosActualizados),
+    });
+    if (!respuesta.ok) {
+      throw new Error(`No se pudo actualizar la orden (HTTP ${respuesta.status})`);
+    }
+    dialogoEditarOrden.close();
+    await obtenerOrdenes();
+    await cargarEstadisticas();
+  } catch (error) {
+    console.error("Error al editar orden:", error);
+    alert(error.message || "Hubo un problema al actualizar la orden.");
+  }
+});
+
 contenedorTarjetas.addEventListener("click", async (e) => {
+  if (!modoGestion) return;
   const boton = e.target.closest("button[data-action]");
   if (!boton) return;
 
-  if (boton.dataset.action === "toggle") {
+  if (boton.dataset.action === "edit") {
+    abrirEdicion(boton.dataset.id);
+  } else if (boton.dataset.action === "toggle") {
     await cambiarEstado(boton.dataset.id, boton.dataset.state === "true");
   } else if (boton.dataset.action === "delete") {
     await eliminarOrden(boton.dataset.id);
   }
 });
 
+function abrirEdicion(id) {
+  if (!modoGestion) return;
+  const orden = todasLasOrdenes.find((item) => (item._id || item.id) === id);
+  if (!orden) {
+    alert("No se encontró la orden seleccionada.");
+    return;
+  }
+
+  document.getElementById("editar-id").value = id;
+  document.getElementById("editar-placa").value = orden.placa || "";
+  document.getElementById("editar-vehiculo").value =
+    orden.vehiculo_modelo || "";
+  document.getElementById("editar-falla").value = orden.falla_reportada || "";
+  document.getElementById("editar-imagen").value = orden.imagen_url || "";
+  document.getElementById("editar-estado").value = String(
+    Boolean(orden.reparado),
+  );
+  dialogoEditarOrden.showModal();
+}
+
 async function cambiarEstado(id, nuevoEstado) {
+  if (!modoGestion) return;
   const ordenActual = todasLasOrdenes.find((o) => (o._id || o.id) === id);
   if (!ordenActual) return;
 
@@ -217,127 +425,44 @@ async function cambiarEstado(id, nuevoEstado) {
 
     if (!respuesta.ok) throw new Error("Error al actualizar estado");
     await obtenerOrdenes();
+    await cargarEstadisticas();
   } catch (error) {
     console.error("Error al actualizar:", error);
-    alert("No se pudo actualizar el estado del vehículo.");
+    alert(error.message || "No se pudo actualizar el estado del vehículo.");
   }
 }
 
 async function eliminarOrden(id) {
+  if (!modoGestion) return;
   if (!confirm("¿Seguro que deseas eliminar esta orden del taller?")) return;
 
   try {
-    const respuesta = await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+    const respuesta = await fetch(`${API_URL}/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
     if (!respuesta.ok) throw new Error("Error al eliminar");
     await obtenerOrdenes();
+    await cargarEstadisticas();
   } catch (error) {
     console.error("Error al eliminar:", error);
-    alert("No se pudo eliminar la orden.");
+    alert(error.message || "No se pudo eliminar la orden.");
   }
 }
 
 navButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
-    bloquearFormulario();
     navButtons.forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     filtroActual = btn.dataset.filter;
 
-    if (filtroActual === "todos")
-      tituloVista.textContent = "Órdenes en Taller (Todas)";
+    if (filtroActual === "todos") tituloVista.textContent = "Órdenes (Todas)";
     if (filtroActual === "reparacion")
-      tituloVista.textContent = "Vehículos en Reparación";
+      tituloVista.textContent = "Activos / Disponibles";
     if (filtroActual === "listos")
-      tituloVista.textContent = "Vehículos Listos para Entrega";
+      tituloVista.textContent = "Inactivos / Agotados";
     renderizarTarjetas();
   });
 });
-
-document
-  .getElementById("btn-focus-form")
-  .addEventListener("click", abrirFormulario);
-document
-  .getElementById("btn-cancelar")
-  .addEventListener("click", bloquearFormulario);
-
-function abrirFormulario() {
-  seccionFormulario.classList.remove("oculto");
-  seccionFormulario.setAttribute("aria-hidden", "false");
-  seccionTarjetas.classList.add("oculto");
-  mainContainer.classList.add("modo-registro");
-
-  seccionFormulario
-    .querySelectorAll("input, textarea, button")
-    .forEach((campo) => {
-      campo.disabled = false;
-    });
-  document.getElementById("placa").focus();
-}
-
-function bloquearFormulario() {
-  formOrden.reset();
-  if (vistaPreviaUrl) {
-    URL.revokeObjectURL(vistaPreviaUrl);
-    vistaPreviaUrl = null;
-  }
-  vistaPrevia.classList.remove("visible");
-  vistaPrevia.removeAttribute("src");
-  seccionFormulario
-    .querySelectorAll("input, textarea, button")
-    .forEach((campo) => {
-      campo.disabled = true;
-    });
-  seccionFormulario.classList.add("oculto");
-  seccionFormulario.setAttribute("aria-hidden", "true");
-  seccionTarjetas.classList.remove("oculto");
-  mainContainer.classList.remove("modo-registro");
-}
-
-imagenArchivo.addEventListener("change", () => {
-  if (vistaPreviaUrl) {
-    URL.revokeObjectURL(vistaPreviaUrl);
-    vistaPreviaUrl = null;
-  }
-  vistaPrevia.classList.remove("visible");
-  vistaPrevia.removeAttribute("src");
-
-  const archivo = imagenArchivo.files[0];
-  if (!archivo) return;
-
-  if (!ALLOWED_IMAGE_TYPES.has(archivo.type)) {
-    imagenArchivo.value = "";
-    alert("Elige una imagen JPG, PNG, WebP o GIF.");
-    return;
-  }
-  if (archivo.size > MAX_IMAGE_SIZE_BYTES) {
-    imagenArchivo.value = "";
-    alert("La imagen debe pesar 4 MB o menos.");
-    return;
-  }
-
-  vistaPreviaUrl = URL.createObjectURL(archivo);
-  vistaPrevia.src = vistaPreviaUrl;
-  vistaPrevia.classList.add("visible");
-});
-
-function leerArchivoComoDataUrl(archivo) {
-  return new Promise((resolve, reject) => {
-    const lector = new FileReader();
-    lector.addEventListener("load", () => {
-      if (typeof lector.result === "string") {
-        resolve(lector.result);
-      } else {
-        reject(new Error("No se pudo leer la imagen seleccionada."));
-      }
-    });
-    lector.addEventListener("error", () => {
-      reject(
-        lector.error || new Error("No se pudo leer la imagen seleccionada."),
-      );
-    });
-    lector.readAsDataURL(archivo);
-  });
-}
 
 function actualizarContador() {
   const total = todasLasOrdenes.length;
