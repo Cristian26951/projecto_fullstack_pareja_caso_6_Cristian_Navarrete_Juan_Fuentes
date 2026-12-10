@@ -1,5 +1,5 @@
 const DEFAULT_API_BASE_URL =
-  "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com/ordenes_servicio";
+  "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com";
 const configuredApiUrl = window.MOTORTECH_API_URL;
 const configuredUrlIsOrdersEndpoint =
   typeof configuredApiUrl === "string" &&
@@ -354,8 +354,17 @@ formMovimiento.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!modoGestion) return;
 
+  const ordenIdSeleccionada = movimientoOrden.value;
+
+  if (!ordenIdSeleccionada || ordenIdSeleccionada.length !== 24) {
+    alert(
+      "Por favor, selecciona una orden válida antes de registrar el repuesto.",
+    );
+    return;
+  }
+
   const movimiento = {
-    orden_id: movimientoOrden.value,
+    orden_id: ordenIdSeleccionada,
     repuesto: document.getElementById("movimiento-repuesto").value.trim(),
     cantidad: Number(document.getElementById("movimiento-cantidad").value),
     costo: Number(document.getElementById("movimiento-costo").value),
