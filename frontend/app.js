@@ -24,7 +24,6 @@ const API_ALIADO_URL =
   "https://proyecto-nube-grupo-12-1.onrender.com/tickets";
 const CLAVE_ADMINISTRADOR = "admin2026";
 
-// Placeholder local (no depende de servicios externos como via.placeholder.com)
 const PLACEHOLDER_IMG =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
@@ -35,11 +34,6 @@ const PLACEHOLDER_IMG =
      </svg>`,
   );
 
-// Resuelve la imagen que llega de la API aliada, venga como:
-// - data URL (data:image/jpeg;base64,...)
-// - base64 puro (sin prefijo)
-// - URL absoluta (https://...)
-// - ruta relativa (/uploads/foto.jpg)
 function obtenerImagenAliado(item) {
   const src = String(
     item.imagen_url ||
@@ -53,7 +47,6 @@ function obtenerImagenAliado(item) {
   if (!src) return PLACEHOLDER_IMG;
   if (src.startsWith("data:") || /^https?:\/\//i.test(src)) return src;
 
-  // Ruta relativa: se resuelve contra el servidor del aliado
   if (src.startsWith("/")) {
     try {
       return new URL(src, API_ALIADO_URL).href;
@@ -62,7 +55,6 @@ function obtenerImagenAliado(item) {
     }
   }
 
-  // Base64 puro: se le agrega el prefijo
   return `data:image/jpeg;base64,${src}`;
 }
 
@@ -100,16 +92,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
 async function obtenerOrdenes() {
   try {
+    contenedorTarjetas.innerHTML = `
+      <p class="mensaje-carga" style="text-align:center; padding: 20px; color: #64748b;">
+        <i class="fa-solid fa-spinner fa-spin"></i> Conectando con el servidor...
+        <br><small>(Si es la primera vez, puede tardar hasta 50 segundos)</small>
+      </p>`;
+
     const respuesta = await fetch(API_ORDENES);
+
     if (!respuesta.ok) {
-      throw new Error(
-        `Error al obtener las órdenes (HTTP ${respuesta.status})`,
-      );
+      throw new Error(`Error HTTP ${respuesta.status}`);
     }
 
     const ordenes = await respuesta.json();
     if (!Array.isArray(ordenes)) {
-      throw new Error("La API no devolvió una lista de órdenes");
+      throw new Error("La API no devolvió una lista válida de órdenes");
     }
 
     todasLasOrdenes = ordenes;
@@ -117,8 +114,30 @@ async function obtenerOrdenes() {
     actualizarSelectorOrdenes();
     renderizarTarjetas();
   } catch (error) {
-    console.error("Error:", error);
-    contenedorTarjetas.innerHTML = `<p class="mensaje-error">No se pudieron cargar las órdenes.<br><small>${escapeHtml(error.message)}</small></p>`;
+    console.error("Error al obtener órdenes:", error);
+
+    const esErrorDeRed =
+      error.message === "Failed to fetch" || error.name === "TypeError";
+
+    let mensajeHTML = `
+      <div style="text-align: center; padding: 30px; background: #fff3f3; border-radius: 8px; border: 1px solid #ffcdd2; margin: 20px auto; max-width: 600px;">
+        <h3 style="color: #d32f2f; margin-bottom: 10px;">No se pudieron cargar las órdenes</h3>`;
+
+    if (esErrorDeRed) {
+      mensajeHTML += `
+        <p>El servidor gratuito está "despertando". Esto es normal la primera vez.</p>
+        <button onclick="obtenerOrdenes()" style="margin-top: 15px; padding: 10px 20px; background: #1976d2; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
+          <i class="fa-solid fa-rotate-right"></i> Reintentar conexión
+        </button>`;
+    } else {
+      mensajeHTML += `<p><small>Detalle: ${escapeHtml(error.message)}</small></p>
+        <button onclick="obtenerOrdenes()" style="margin-top: 15px; padding: 10px 20px; background: #1976d2; color: white; border: none; border-radius: 5px; cursor: pointer;">
+          Reintentar
+        </button>`;
+    }
+
+    mensajeHTML += `</div>`;
+    contenedorTarjetas.innerHTML = mensajeHTML;
   }
 }
 
@@ -184,13 +203,17 @@ function actualizarSelectorOrdenes() {
 
   movimientoOrden.add(new Option("Selecciona una orden", ""));
   todasLasOrdenes.forEach((orden) => {
-    const id = orden._id || orden.id;
+    const id = String(orden._id || orden.id || "");
     if (!id) return;
     movimientoOrden.add(
       new Option(`${orden.placa} - ${orden.vehiculo_modelo}`, id),
     );
   });
-  if ([...movimientoOrden.options].some((option) => option.value === seleccionActual)) {
+  if (
+    [...movimientoOrden.options].some(
+      (option) => option.value === seleccionActual,
+    )
+  ) {
     movimientoOrden.value = seleccionActual;
   }
   actualizarDisponibilidadFormularios();
@@ -254,7 +277,7 @@ function renderizarTarjetas() {
   }
 
   ordenesFiltradas.forEach((orden) => {
-    const idOrden = orden._id || orden.id;
+    const idOrden = String(orden._id || orden.id || "");
     const card = document.createElement("article");
     card.className = `card ${orden.reparado ? "reparado" : ""}`;
     const imagen = orden.imagen_url || PLACEHOLDER_IMG;
@@ -345,7 +368,9 @@ formMovimiento.addEventListener("submit", async (e) => {
       body: JSON.stringify(movimiento),
     });
     if (!respuesta.ok) {
-      throw new Error(`No se pudo registrar el movimiento (HTTP ${respuesta.status})`);
+      throw new Error(
+        `No se pudo registrar el movimiento (HTTP ${respuesta.status})`,
+      );
     }
     formMovimiento.reset();
     await cargarEstadisticas();
@@ -369,16 +394,15 @@ formEditarOrden.addEventListener("submit", async (e) => {
   };
 
   try {
-    const respuesta = await fetch(
-      `${API_ORDENES}/${encodeURIComponent(id)}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(datosActualizados),
-      },
-    );
+    const respuesta = await fetch(`${API_ORDENES}/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(datosActualizados),
+    });
     if (!respuesta.ok) {
-      throw new Error(`No se pudo actualizar la orden (HTTP ${respuesta.status})`);
+      throw new Error(
+        `No se pudo actualizar la orden (HTTP ${respuesta.status})`,
+      );
     }
     dialogoEditarOrden.close();
     await obtenerOrdenes();
@@ -405,7 +429,9 @@ contenedorTarjetas.addEventListener("click", async (e) => {
 
 function abrirEdicion(id) {
   if (!modoGestion) return;
-  const orden = todasLasOrdenes.find((item) => (item._id || item.id) === id);
+  const orden = todasLasOrdenes.find(
+    (item) => String(item._id || item.id) === String(id),
+  );
   if (!orden) {
     alert("No se encontró la orden seleccionada.");
     return;
@@ -425,7 +451,9 @@ function abrirEdicion(id) {
 
 async function cambiarEstado(id, nuevoEstado) {
   if (!modoGestion) return;
-  const ordenActual = todasLasOrdenes.find((o) => (o._id || o.id) === id);
+  const ordenActual = todasLasOrdenes.find(
+    (o) => String(o._id || o.id) === String(id),
+  );
   if (!ordenActual) return;
 
   const datosActualizados = {
@@ -433,14 +461,11 @@ async function cambiarEstado(id, nuevoEstado) {
   };
 
   try {
-    const respuesta = await fetch(
-      `${API_ORDENES}/${encodeURIComponent(id)}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(datosActualizados),
-      },
-    );
+    const respuesta = await fetch(`${API_ORDENES}/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(datosActualizados),
+    });
 
     if (!respuesta.ok) throw new Error("Error al actualizar estado");
     await obtenerOrdenes();
@@ -456,10 +481,9 @@ async function eliminarOrden(id) {
   if (!confirm("¿Seguro que deseas eliminar esta orden del taller?")) return;
 
   try {
-    const respuesta = await fetch(
-      `${API_ORDENES}/${encodeURIComponent(id)}`,
-      { method: "DELETE" },
-    );
+    const respuesta = await fetch(`${API_ORDENES}/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
     if (!respuesta.ok) throw new Error("Error al eliminar");
     await obtenerOrdenes();
     await cargarEstadisticas();
@@ -489,9 +513,6 @@ function actualizarContador() {
   contadorOrdenes.textContent = `${total} ${total === 1 ? "Orden" : "Órdenes"}`;
 }
 
-// =========================================================================
-// CONSUMO DE API EXTERNA (INTEROPERABILIDAD ENTRE SERVICIOS)
-// =========================================================================
 async function cargarServiciosAliados() {
   const contenedorAliados = document.getElementById("contenedor-aliados");
   const estadoAliados = document.getElementById("estado-aliados");
@@ -504,10 +525,8 @@ async function cargarServiciosAliados() {
   contenedorAliados.innerHTML = "";
 
   try {
-    // Petición HTTP GET al servidor externo en Render
     const respuesta = await fetch(API_ALIADO_URL);
 
-    // Validar que el servidor externo responda con código 200 OK
     if (!respuesta.ok) {
       throw new Error(
         `El servidor aliado respondió con estado HTTP ${respuesta.status}`,
@@ -516,27 +535,20 @@ async function cargarServiciosAliados() {
 
     const datosExternos = await respuesta.json();
 
-    // Validar si el aliado aún no tiene registros cargados
     if (!Array.isArray(datosExternos) || datosExternos.length === 0) {
       estadoAliados.textContent =
         "El servicio aliado está en línea, pero aún no tiene registros publicados.";
       return;
     }
 
-    // Ocultar mensaje de carga si la respuesta fue exitosa
     estadoAliados.style.display = "none";
 
-    // Tomar máximo los primeros 4 registros del aliado para mostrar en vitrina
     const muestraAliados = datosExternos.slice(0, 4);
 
     muestraAliados.forEach((item) => {
-      // Campos adaptados según el esquema Swagger
       const titulo = item.placa || "Sin placa";
-
       const detalle = item.tipo_vehiculo || "No especificado";
-
       const valor = item.tarifa_hora || "";
-
       const imagen = obtenerImagenAliado(item);
 
       const tarjeta = document.createElement("article");
@@ -556,7 +568,6 @@ async function cargarServiciosAliados() {
         </div>
       `;
 
-      // Si la imagen falla, se usa el placeholder local (una sola vez)
       const imgEl = tarjeta.querySelector("img");
       imgEl.addEventListener(
         "error",
@@ -569,7 +580,6 @@ async function cargarServiciosAliados() {
       contenedorAliados.appendChild(tarjeta);
     });
   } catch (error) {
-    // Aislamiento de fallos: Si el servidor externo falla, la app propia NO se rompe
     console.error("Error de interoperabilidad con API aliada:", error);
 
     estadoAliados.style.display = "block";
