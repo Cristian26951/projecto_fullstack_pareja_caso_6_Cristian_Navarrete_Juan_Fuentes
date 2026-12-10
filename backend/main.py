@@ -42,6 +42,15 @@ def _parse_object_id(orden_id: str) -> ObjectId:
         )
 
 
+def _serializar_doc(doc: dict) -> dict:
+    if doc:
+        if "_id" in doc:
+            doc["_id"] = str(doc["_id"])
+        if "orden_id" in doc and isinstance(doc["orden_id"], ObjectId):
+            doc["orden_id"] = str(doc["orden_id"])
+    return doc
+
+
 @app.get("/")
 async def inicio():
     return {"message": "API MotorTech funcionando"}
@@ -50,7 +59,8 @@ async def inicio():
 @app.get("/ordenes_servicio", response_model=List[OrdenTallerResponse])
 async def listar_ordenes(reparado: Optional[bool] = Query(default=None)):
     filtro = {} if reparado is None else {"reparado": reparado}
-    return await ordenes_servicio_collection.find(filtro).to_list(length=1000)
+    ordenes = await ordenes_servicio_collection.find(filtro).to_list(length=1000)
+    return [_serializar_doc(o) for o in ordenes]
 
 
 @app.post(
@@ -60,7 +70,8 @@ async def listar_ordenes(reparado: Optional[bool] = Query(default=None)):
 )
 async def crear_orden(orden: OrdenTallerCreate):
     resultado = await ordenes_servicio_collection.insert_one(orden.model_dump())
-    return await ordenes_servicio_collection.find_one({"_id": resultado.inserted_id})
+    nueva = await ordenes_servicio_collection.find_one({"_id": resultado.inserted_id})
+    return _serializar_doc(nueva)
 
 
 @app.put("/ordenes_servicio/{orden_id}", response_model=OrdenTallerResponse)
@@ -84,7 +95,7 @@ async def actualizar_orden(orden_id: str, datos: OrdenTallerUpdate):
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Orden no encontrada",
         )
-    return resultado
+    return _serializar_doc(resultado)
 
 
 @app.delete("/ordenes_servicio/{orden_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -101,7 +112,8 @@ async def eliminar_orden(orden_id: str):
 
 @app.get("/repuestos_usados", response_model=List[RepuestoUsadoResponse])
 async def listar_repuestos():
-    return await repuestos_usados_collection.find().to_list(length=1000)
+    repuestos = await repuestos_usados_collection.find().to_list(length=1000)
+    return [_serializar_doc(r) for r in repuestos]
 
 
 @app.post(
@@ -117,18 +129,22 @@ async def crear_repuesto(repuesto: RepuestoUsadoCreate):
             status_code=status.HTTP_404_NOT_FOUND,
             detail="La orden de servicio no existe",
         )
-    resultado = await repuestos_usados_collection.insert_one(repuesto.model_dump())
-    return await repuestos_usados_collection.find_one({"_id": resultado.inserted_id})
+    datos = repuesto.model_dump()
+    datos["orden_id"] = oid
+    resultado = await repuestos_usados_collection.insert_one(datos)
+    nuevo = await repuestos_usados_collection.find_one({"_id": resultado.inserted_id})
+    return _serializar_doc(nuevo)
 
 
 @app.get("/estadisticas")
 async def estadisticas():
     total = await ordenes_servicio_collection.count_documents({})
+    en_reparacion = await ordenes_servicio_collection.count_documents({"reparado": False})
     listos = await ordenes_servicio_collection.count_documents({"reparado": True})
     total_ops = await repuestos_usados_collection.count_documents({})
     return {
         "total_catalogo": total,
-        "activos_disponibles": total - listos,  # en reparación
-        "inactivos_agotados": listos,           # listos para entrega
+        "activos_disponibles": en_reparacion,
+        "inactivos_agotados": listos,
         "total_operaciones": total_ops,
     }

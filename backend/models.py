@@ -49,6 +49,8 @@ class OrdenTallerBase(BaseModel):
     @field_validator("imagen_url")
     @classmethod
     def validar_imagen_url(cls, value: str) -> str:
+        if not value:
+            return "https://images.unsplash.com/photo-1493238792000-8113da705763"
         return _validar_https(value)
 
 
@@ -68,6 +70,8 @@ class OrdenTallerUpdate(BaseModel):
     def validar_imagen_url(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
             return None
+        if not value:
+            return "https://images.unsplash.com/photo-1493238792000-8113da705763"
         return _validar_https(value)
 
 
