@@ -1,5 +1,5 @@
 const DEFAULT_API_BASE_URL =
-  "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com";
+  "https://projecto-fullstack-pareja-caso-6-ir3k.onrender.com/ordenes_servicio";
 const configuredApiUrl = window.MOTORTECH_API_URL;
 const configuredUrlIsOrdersEndpoint =
   typeof configuredApiUrl === "string" &&
