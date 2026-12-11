@@ -10,7 +10,7 @@ const API_STATS = `${API_BASE_URL}/estadisticas`;
 
 const API_ALIADO_URL = (
   window.MOTORTECH_API_ALIADO_URL ||
-  "https://proyecto-nube-grupo-12-1.onrender.com/docs"
+  "https://proyecto-nube-grupo-12-1.onrender.com/vehiculos_park"
 ).replace(/\/+$/, "");
 
 const CLAVE_ADMINISTRADOR = "admin2026";
