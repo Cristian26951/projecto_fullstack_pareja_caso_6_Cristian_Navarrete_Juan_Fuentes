@@ -8,10 +8,9 @@ const API_ORDENES = `${API_BASE_URL}/ordenes_servicio`;
 const API_REPUESTOS = `${API_BASE_URL}/repuestos_usados`;
 const API_STATS = `${API_BASE_URL}/estadisticas`;
 
-const DEFAULT_API_ALIADO_URL = "https://proyecto-nube-grupo-12-1.onrender.com";
 const API_ALIADO_URL = (
   window.MOTORTECH_API_ALIADO_URL ||
-  "https://proyecto-nube-grupo-12-1.onrender.com"
+  "https://proyecto-nube-grupo-12-1.onrender.com/tickets"
 ).replace(/\/+$/, "");
 
 const CLAVE_ADMINISTRADOR = "admin2026";
